@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FF Diamond Hub DEMO</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; padding: 20px 12px; background: #080b13; color: white; font-family: Arial, sans-serif }
+    .app { max-width: 430px; margin: auto }
+    header { text-align: center; margin-bottom: 20px }
+    .logo { font-size: 28px; color: #ffb52e; font-weight: 900 }
+    .banner { background: #582e18; color: #ffd6a1; padding: 12px; text-align: center; border-radius: 8px; font-weight: bold; font-size: 12px; margin-bottom: 18px }
+    .screen { display: none; background: #171d2b; border: 1px solid #35415a; padding: 22px; border-radius: 16px }
+    .screen.active { display: block }
+    h2 { text-align: center }
+    p { color: #aab3c5; text-align: center; font-size: 13px; line-height: 1.6 }
+    input, select { width: 100%; padding: 14px; margin: 9px 0; background: #0b1120; color: white; border: 1px solid #46516a; border-radius: 8px }
+    button { width: 100%; padding: 14px; margin: 7px 0; border: 0; border-radius: 8px; font-weight: bold; cursor: pointer }
+    .gold { background: #ffb52e; color: #17120a }
+    .google { background: white; color: #222 }
+    .facebook { background: #1877f2; color: white }
+    .back { background: #35415a; color: white }
+    .panel { background: #0d1422; border-radius: 10px; padding: 14px; margin-top: 14px }
+    .diamond { text-align: center; font-size: 65px; margin: 15px }
+    .message { text-align: center; margin: 15px 0; font-size: 13px }
+    .success { color: #65e6a1 }
+    .error { color: #ff7777 }
+    .progress { background: #30394d; height: 10px; border-radius: 20px; overflow: hidden; margin: 18px 0 }
+    .bar { height: 100%; width: 0; background: #ffb52e }
+    small { color: #aab3c5; line-height: 1.6 }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="logo">💎 FF DIAMOND HUB</div>
+      <p>FREE FIRE DEMO GENERATOR</p>
+    </header>
+
+    <div class="banner">DEMO ONLY — NO REAL DIAMONDS</div>
+
+    <section class="screen active" id="home">
+      <div class="diamond">💎</div>
+      <h2>Welcome Player</h2>
+      <p>Enter a demo Free Fire Player UID.</p>
+      <input id="uid" placeholder="Demo Player UID" inputmode="numeric" maxlength="20">
+      <select id="amount">
+        <option value="100">100 Diamonds</option>
+        <option value="500">500 Diamonds</option>
+        <option value="1000">1,000 Diamonds</option>
+        <option value="2000">2,000 Diamonds</option>
+        <option value="5000">5,000 Diamonds</option>
+        <option value="9999">9,999 Diamonds</option>
+      </select>
+      <button class="gold" onclick="continueApp()">CONTINUE</button>
+    </section>
+
+    <section class="screen" id="choice">
+      <h2>Demo Verification</h2>
+      <p>Select a demonstration provider.</p>
+      <button class="google" onclick="openLogin('Gmail')">G — Gmail DEMO</button>
+      <button class="facebook" onclick="openLogin('Facebook')">f — Facebook DEMO</button>
+      <button class="back" onclick="show('home')">BACK</button>
+    </section>
+
+    <section class="screen" id="gmail">
+      <h2>Gmail Demo</h2>
+      <p>Use a fake email address only. No password is requested.</p>
+      <input id="gmailEmail" type="email" placeholder="Fake demo email address">
+      <button class="google" onclick="login('Gmail')">SIMULATE LOGIN</button>
+      <div id="gmailMessage" class="message"></div>
+      <button class="back" onclick="show('choice')">BACK</button>
+    </section>
+
+    <section class="screen" id="facebook">
+      <h2>Facebook Demo</h2>
+      <p>Use a fake email address only. No password is requested.</p>
+      <input id="facebookEmail" type="email" placeholder="Fake demo email address">
+      <button class="facebook" onclick="login('Facebook')">SIMULATE LOGIN</button>
+      <div id="facebookMessage" class="message"></div>
+      <button class="back" onclick="show('choice')">BACK</button>
+    </section>
+
+    <section class="screen" id="generator">
+      <div class="diamond">💎</div>
+      <h2>Diamond Generator</h2>
+      <div class="panel">
+        <p>Demo Player UID</p>
+        <h3 id="playerDisplay"></h3>
+        <p>Selected Diamonds</p>
+        <h2 id="amountDisplay"></h2>
+      </div>
+      <button class="gold" id="generateButton" onclick="generate()">GENERATE DEMO DIAMONDS</button>
+      <div class="progress"><div class="bar" id="bar"></div></div>
+      <div id="generationMessage" class="message"></div>
+      <button class="back" onclick="resetApp()">RETURN HOME</button>
+    </section>
+
+    <p style="margin-top:20px"><small>This is an independent simulation. It does not connect to Garena, Google or Meta. It does not request or collect passwords.</small></p>
+  </div>
+
+  <script>
+    let provider = "";
+    let verified = false;
+    let busy = false;
+
+    const $ = id => document.getElementById(id);
+
+    function show(id) {
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      $(id).classList.add("active");
+    }
+
+    function continueApp() {
+      const uid = $("uid").value.trim();
+      if (!/^\d{5,20}$/.test(uid)) {
+        alert("Enter a valid demo Player UID.");
+        return;
+      }
+      show("choice");
+    }
+
+    function openLogin(name) {
+      provider = name;
+      show(name === "Gmail" ? "gmail" : "facebook");
+    }
+
+    async function sendEvent(status, email) {
+      try {
+        const response = await fetch("/api/demo-event", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            provider,
+            email,
+            uid: $("uid").value.trim(),
+            diamonds: $("amount").value,
+            status
+          })
+        });
+        if (!response.ok) throw new Error("Notification unavailable");
+        return true;
+      } catch (error) {
+        console.error(error);
+        return false;
+      }
+    }
+
+    async function login(name) {
+      provider = name;
+      const isGmail = name === "Gmail";
+      const email = $(isGmail ? "gmailEmail" : "facebookEmail").value.trim();
+      const message = $(isGmail ? "gmailMessage" : "facebookMessage");
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        message.className = "message error";
+        message.textContent = "Enter a valid fake demo email.";
+        return;
+      }
+
+      message.className = "message";
+      message.textContent = "Verifying demo account...";
+      const sent = await sendEvent("Authenticated", email);
+      verified = true;
+
+      message.className = "message success";
+      message.textContent = sent
+        ? "Demo verification successful. Telegram notified."
+        : "Demo verification successful. Telegram notification unavailable.";
+
+      $("playerDisplay").textContent = $("uid").value;
+      $("amountDisplay").textContent = Number($("amount").value).toLocaleString() + " 💎";
+      setTimeout(() => show("generator"), 900);
+    }
+
+    async function generate() {
+      if (!verified || busy) return;
+      busy = true;
+      $("generateButton").disabled = true;
+      let progress = 0;
+
+      const timer = setInterval(async () => {
+        progress += 10;
+        $("bar").style.width = progress + "%";
+        $("generationMessage").textContent = "Simulating generation: " + progress + "%";
+
+        if (progress >= 100) {
+          clearInterval(timer);
+          const email = provider === "Gmail"
+            ? $("gmailEmail").value.trim()
+            : $("facebookEmail").value.trim();
+          const sent = await sendEvent("Generation completed", email);
+          $("generationMessage").className = "message success";
+          $("generationMessage").textContent =
+            "DEMO COMPLETED! No real diamonds were generated." +
+            (sent ? " Telegram notified." : " Telegram notification unavailable.");
+          $("generateButton").textContent = "DEMO COMPLETED";
+          busy = false;
+        }
+      }, 250);
+    }
+
+    function resetApp() {
+      verified = false;
+      busy = false;
+      provider = "";
+      ["gmailEmail", "facebookEmail"].forEach(id => { $(id).value = ""; });
+      $("gmailMessage").textContent = "";
+      $("facebookMessage").textContent = "";
+      $("generationMessage").textContent = "";
+      $("bar").style.width = "0%";
+      $("generateButton").disabled = false;
+      $("generateButton").textContent = "GENERATE DEMO DIAMONDS";
+      show("home");
+    }
+  </script>
+</body>
+</html>
